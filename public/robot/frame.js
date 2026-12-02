@@ -8,7 +8,7 @@
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   let robot;
   try {
-    robot = window.RobotAssistant.mount({ target, size: 160, framing: 'bust', label: 'المساعد الذكي', mouse: true });
+    robot = window.RobotAssistant.mount({ target, size: 160, framing: 'full', label: 'المساعد الذكي', mouse: true });
   } catch {
     return;
   }
