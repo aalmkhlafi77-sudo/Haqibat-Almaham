@@ -1,4 +1,4 @@
-import { Bot, Mic, Paperclip, Send, Share2, Square, Volume2, X } from 'lucide-react';
+import { Mic, Paperclip, Send, Share2, Square, Volume2, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useApp } from '../context/AppContext';
 import type { AssistantAnswer, AssistantDraft, AssistantHandoff, AssistantMode, AssistantRecord } from '../domain/assistant';
@@ -7,6 +7,7 @@ import { getContrastTextColor, PRESET_LABEL_COLORS } from '../domain/shareUtils'
 import { IMPORT_FORMATS, IMPORT_MAX_BYTES, type ImportFormat, type ImportDraft, type ImportDocumentRow } from '../domain/assistantImport';
 import { AssistantImportReview } from './AssistantImportReview';
 import { useAssistantVoice } from './useAssistantVoice';
+import { FloatingRobot } from './FloatingRobot';
 
 const actions = [
   { mode: 'auto', label: 'اسأل المساعد', hint: 'ما المهام المتأخرة ومن المختص بها؟', submit: 'إرسال الطلب' },
@@ -34,6 +35,7 @@ export function AssistantPanel() {
   const [mode, setMode] = useState<AssistantMode>('auto');
   const action = actions.find((item) => item.mode === mode) ?? actions[0];
   const [question, setQuestion] = useState('');
+  const [typing, setTyping] = useState(false);
   const [history, setHistory] = useState<Array<{ question: string; message: string }>>([]);
   const [followUp, setFollowUp] = useState<AssistantMode | null>(null);
   const [answer, setAnswer] = useState<AssistantAnswer | null>(null);
@@ -270,22 +272,13 @@ export function AssistantPanel() {
 
   return (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-label="المساعد الذكي"
-        onClick={() => dialog.current?.showModal()}
-        className="h-10 shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-violet-200 px-2.5 text-violet-700 hover:bg-violet-50 focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-violet-500/40 dark:text-violet-200 dark:hover:bg-violet-500/15"
-      >
-        <Bot className="h-4 w-4" aria-hidden="true" />
-        <span className="hidden text-xs font-semibold xl:inline">المساعد الذكي</span>
-      </button>
+      <FloatingRobot state={voice.speaking ? 'speaking' : pending || savingImport ? 'thinking' : voice.listening || typing ? 'listening' : 'idle'} onOpen={() => { if (!dialog.current?.open) dialog.current?.showModal(); }} />
       <dialog
         ref={dialog}
         aria-labelledby={headingId}
         dir="rtl"
         onCancel={voice.resetVoice}
-        onClose={() => { voice.resetVoice(); if (attachment) removeAttachment(); }}
+        onClose={() => { setTyping(false); voice.resetVoice(); if (attachment) removeAttachment(); }}
         className="m-auto max-h-[85dvh] w-[min(40rem,calc(100%_-_1.5rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 dark:border-white/15 dark:bg-[#14161b] dark:text-slate-100"
       >
         <div className="space-y-4 p-4 sm:p-6">
@@ -367,7 +360,7 @@ export function AssistantPanel() {
           <form className="space-y-2" onSubmit={submit}>
             <label className="block text-sm font-semibold" htmlFor={`${headingId}-question`}>{followUp ? 'استكمل المعلومات المطلوبة' : 'طلبك'}</label>
             <textarea id={`${headingId}-question`} value={question} onChange={(event) => setQuestion(event.target.value)}
-              rows={3} maxLength={600} disabled={pending || savingImport}
+              onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} rows={3} maxLength={600} disabled={pending || savingImport}
               className="w-full resize-y rounded-xl border border-slate-300 bg-transparent p-3 text-sm focus-visible:ring-2 focus-visible:ring-violet-500 dark:border-white/20"
               placeholder={attachment ? 'مثال: استخرج رخص السير وتأمين المركبات، مع تذكير قبل 30 يومًا' : `مثال: ${action.hint}`} />
             <div className="flex flex-wrap gap-2">
