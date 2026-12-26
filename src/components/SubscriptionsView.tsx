@@ -8,7 +8,7 @@ const btn='inline-flex items-center justify-center gap-1 rounded-lg border borde
 const primary=btn+' bg-blue-600 text-white hover:bg-blue-700';
 const dispositions={essential:'ضروري',replaceable:'قابل للاستبدال',cancel:'مرشح للإلغاء',neutral:'محايد'} as const;
 const empty=(name=''): Subscription=>({id:crypto.randomUUID(),name,amountMinor:0,currency:'SAR',rate:3.75,cycle:'monthly',recurrence:'recurring',renewal:'auto',status:'active',nextDate:getTodayISO(),categoryId:null,projectId:null,specialistId:null,reminderDays:7,paymentLabel:'',managementUrl:'',alternative:'',notes:''});
-function Field({title,children}:{title:string;children:React.ReactNode}) {return <label className="block space-y-1"><span className="text-xs font-semibold">{title}</span>{children}</label>}
+function Field({title,children}:{title:string;children:React.ReactNode}) {const id=React.useId();return <div className="block space-y-1"><label htmlFor={id} className="text-xs font-semibold">{title}</label>{React.isValidElement<{id?:string}>(children)?React.cloneElement(children,{id}):children}</div>}
 export function SubscriptionsView(){
  const {db,hasPerm,workspaceSync,subscriptionFocus,clearSubscriptionFocus,saveSubscription,deleteSubscription,createSubscriptionTask,openRecord,saveSubscriptionCategory,deleteSubscriptionCategory,showToast}=useApp();
  const [draft,setDraft]=useState<Subscription|null>(null),[amount,setAmount]=useState(''),[category,setCategory]=useState<SubscriptionCategory|null>(null);
