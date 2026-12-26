@@ -46,7 +46,7 @@ try{
  await heading.waitFor();
  assert.deepEqual((await state(ctx)).state.subscriptions,[]);
  await page.getByRole('button',{name:'إضافة اشتراك',exact:true}).click();
- const dialog=page.locator('dialog');
+ const dialog=page.getByRole('main').locator('dialog');
  await dialog.getByLabel('اسم الخدمة *').fill(label);
  await dialog.getByLabel('المبلغ الأصلي *').fill('20');
  await dialog.getByLabel('العملة',{exact:true}).selectOption('USD');
