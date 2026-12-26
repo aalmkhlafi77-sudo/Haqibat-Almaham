@@ -1,3 +1,4 @@
+import { subscriptionDue, daysUntil } from '../domain/subscriptions';
 import { DesignerSignature, HaqibatMark } from './HaqibatBrand';
 import { AssistantPanel } from './AssistantPanel';
 import React, { useMemo, useState } from 'react';
@@ -52,7 +53,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     setSidebarCollapsed,
     toggleTheme,
     toggleNavGroupCollapsed,
-    openRecord,
+    openRecord, openSubscription, hasPerm,
     showToast,
     currentUser,
     logout,
@@ -72,7 +73,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const alerts = useMemo(() => {
     const list: Array<{
       id: string;
-      type: RecordType;
+      type: RecordType | 'subscription';
       recordId: string;
       title: string;
       subtitle: string;
@@ -150,8 +151,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       }
     }
 
+    if (hasPerm('subscriptions:manage')) for (const sub of db.subscriptions) {
+      if (!subscriptionDue(sub,today)) continue;
+      const days=daysUntil(sub.nextDate,today);
+      list.push({id:'alert-sub-'+sub.id,type:'subscription',recordId:sub.id,title:sub.name,subtitle:'استحقاق اشتراك · '+formatDisplayDate(sub.nextDate,db.preferences.showHijri),badge:days<0?'متأخر':days===0?'اليوم':'قريب',tone:days<0?'danger':days===0?'today':'warning'});
+    }
     return list;
-  }, [
+  }, [db.subscriptions, currentUser,
     db.tasks,
     db.documents,
     db.sessions,
@@ -420,6 +426,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       groupKey: 'finance_team',
       label: 'الضريبة والفريق',
       items: [
+        {
+          id: 'subscriptions', label: 'الاشتراكات والفواتير', icon: <Receipt className="w-4 h-4" />, accentClass: 'text-emerald-600 dark:text-emerald-400',
+        },
         {
           id: 'vat3a',
           label: 'ضريبة القيمة المضافة 3A',
@@ -706,7 +715,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                           type="button"
                           onClick={() => {
                             setAlertsOpen(false);
-                            openRecord(al.type, al.recordId);
+                            if(al.type==='subscription') openSubscription(al.recordId); else openRecord(al.type, al.recordId);
                           }}
                           className="w-full text-right p-3 hover:bg-slate-50 dark:hover:bg-white/5 flex items-start justify-between gap-2"
                         >
@@ -771,7 +780,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
             type="button"
             onClick={() => setMobileMoreOpen(!mobileMoreOpen)}
             className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-              ['cases', 'reports', 'vat3a', 'specialists', 'settings'].includes(activeNav) ||
+              ['cases', 'reports', 'subscriptions', 'vat3a', 'specialists', 'settings'].includes(activeNav) ||
               mobileMoreOpen
                 ? 'text-blue-600 dark:text-blue-400 font-bold'
                 : 'text-slate-500 dark:text-slate-400'
@@ -816,6 +825,9 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 id: 'reports' as NavSection,
                 label: 'التقارير والإحصاءات',
                 icon: <BarChart3 className="w-4 h-4 text-sky-500" />,
+              },
+              {
+                id: 'subscriptions' as NavSection, label: 'الاشتراكات والفواتير', icon: <Receipt className="w-4 h-4 text-emerald-500" />,
               },
               {
                 id: 'vat3a' as NavSection,

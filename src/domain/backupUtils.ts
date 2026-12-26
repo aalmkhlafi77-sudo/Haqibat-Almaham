@@ -1,3 +1,4 @@
+import { subscriptionSchema, subscriptionCategorySchema } from './subscriptions';
 import type {
   AppDatabaseState,
   AuthMode,
@@ -91,6 +92,8 @@ export function computeBackupSummaryCounts(state: AppDatabaseState): BackupSumma
     shareLogs: state.shareLogs.length,
     vat3aDrafts: state.vat3aDrafts.length,
     vat3aArchivedDrafts,
+    subscriptions: state.subscriptions?.length ?? 0,
+    subscriptionCategories: state.subscriptionCategories?.length ?? 0,
   };
 }
 
@@ -276,6 +279,13 @@ export function validateBackupFileText(rawText: string): BackupValidationResult 
     };
   }
 
+  for (const [field, schema] of [['subscriptions',subscriptionSchema],['subscriptionCategories',subscriptionCategorySchema]] as const) {
+    const entries=payload[field];
+    if (entries !== undefined && (!Array.isArray(entries) || !entries.every(e=>schema.safeParse(e).success) || new Set(entries.map(e=>e.id)).size!==entries.length)) return {ok:false,error:'بيانات الاشتراكات في النسخة غير صالحة.'};
+  }
+  for (const sub of payload.subscriptions ?? []) {
+    if (sub.categoryId && !payload.subscriptionCategories?.some(c=>c.id===sub.categoryId) || sub.projectId && !payload.projects?.some(c=>c.id===sub.projectId) || sub.specialistId && !payload.specialists.some(c=>c.id===sub.specialistId)) return {ok:false,error:'رابط اشتراك غير صالح في النسخة.'};
+  }
   const counts = computeBackupSummaryCounts(payload);
   return {
     ok: true,

@@ -1,0 +1,47 @@
+name: Subscription integration QA
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-mysql-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-only-password
+          MYSQL_DATABASE: haqibat_ci_subscriptions
+          MYSQL_USER: haqibat_ci
+          MYSQL_PASSWORD: ci-database-only-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: haqibat_ci_subscriptions
+      DB_USER: haqibat_ci
+      DB_PASSWORD: ci-database-only-password
+      SESSION_SECRET: isolated-ci-test-session-secret-not-for-production
+      OWNER_USERNAME: qa-owner
+      OWNER_PASSWORD: qa-owner-test-password
+      APP_STORAGE: mysql
+      TZ: Asia/Riyadh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: node --import tsx --test tests/*.test.ts
+      - run: npm run build:shared
+      - run: npm install --prefix tests/.qa-tools --no-save --package-lock=false playwright@1.56.1
+      - run: node tests/.qa-tools/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node --import tsx tests/subscriptions.integration.mjs

@@ -1,3 +1,4 @@
+import { subscriptionSchema, subscriptionCategorySchema } from '../src/domain/subscriptions';
 import { z } from 'zod';
 import { hasPermission } from '../src/domain/authPermissions';
 import { evaluateVat3ADraft } from '../src/domain/vat3aEngine';
@@ -37,7 +38,24 @@ const vatRemove: UserPermission[] = [...vat, ...remove];
 const oneId = z.tuple([schema.id]);
 const renewal = schema.documentRenewalSchema.omit({ id: true, documentId: true });
 
+const subscriptionPerm: UserPermission[] = ['subscriptions:manage'];
 const commands = {
+  upsertSubscription: command(subscriptionPerm, z.tuple([subscriptionSchema]), (repo,[item])=>{
+    const state=repo.load();
+    requireLink(state.subscriptionCategories,item.categoryId); requireLink(state.projects,item.projectId); requireLink(state.specialists,item.specialistId);
+    return repo.upsertSubscription(item);
+  }),
+  createSubscriptionTask: command([...subscriptionPerm, ...write], oneId, (repo,[id])=>{
+    const sub=repo.load().subscriptions.find(s=>s.id===id);
+    if(!sub || sub.status!=='active') throw new RequestError(409,'الاشتراك غير متاح للمتابعة.');
+    return repo.createSubscriptionTask(id);
+  }),
+  deleteSubscription: command(subscriptionPerm, oneId, (repo,[id])=>repo.deleteSubscription(id)),
+  upsertSubscriptionCategory: command(subscriptionPerm, z.tuple([subscriptionCategorySchema]), (repo,[item])=>{
+    if(repo.load().subscriptionCategories.some(c=>c.id!==item.id && c.name===item.name)) throw new RequestError(409,'التصنيف موجود بالفعل.');
+    return repo.upsertSubscriptionCategory(item);
+  }),
+  deleteSubscriptionCategory: command(subscriptionPerm, oneId, (repo,[id])=>repo.deleteSubscriptionCategory(id)),
   upsertDocumentCategory: command(settings, z.tuple([schema.documentCategoryItemSchema]), (repo, [item]) => {
     if (repo.load().documentCategories.some((entry) => entry.id !== item.id && entry.name === item.name)) {
       throw new RequestError(409, 'يوجد تصنيف آخر بالاسم نفسه.');
@@ -165,6 +183,8 @@ const workspaceCollections = {
   labels: schema.labelItemSchema,
   shareLogs: schema.shareLogSchema,
   vat3aDrafts: schema.vat3ADraftSchema,
+  subscriptions: subscriptionSchema,
+  subscriptionCategories: subscriptionCategorySchema,
 } as const;
 
 export function assertRestorableWorkspace(state: AppDatabaseState) {
@@ -176,6 +196,9 @@ export function assertRestorableWorkspace(state: AppDatabaseState) {
     }
   }
 
+  for (const sub of state.subscriptions) {
+    requireLink(state.subscriptionCategories,sub.categoryId); requireLink(state.projects,sub.projectId); requireLink(state.specialists,sub.specialistId);
+  }
   if (!schema.vat3ARulesConfigSchema.safeParse(state.preferences.vat3aRules).success ||
       !schema.integrationSettingsSchema.safeParse(state.preferences.integrations).success) {
     throw new RequestError(400, 'إعدادات مساحة العمل في النسخة الاحتياطية غير صالحة.');

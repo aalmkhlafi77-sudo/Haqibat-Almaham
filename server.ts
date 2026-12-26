@@ -160,6 +160,8 @@ function publicWorkspace(workspace: Workspace, user: AuthUser): Workspace {
       shareLogs: canViewVat
         ? workspace.state.shareLogs
         : workspace.state.shareLogs.filter((log) => log.recordType !== 'vat_3a'),
+      subscriptions: hasPermission(user, 'subscriptions:manage') ? workspace.state.subscriptions : [],
+      subscriptionCategories: hasPermission(user, 'subscriptions:manage') ? workspace.state.subscriptionCategories : [],
       vat3aDrafts: canViewVat ? workspace.state.vat3aDrafts : [],
     },
   };

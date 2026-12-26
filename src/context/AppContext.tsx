@@ -1,3 +1,4 @@
+import type { Subscription, SubscriptionCategory } from '../domain/subscriptions';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   dataRepository,
@@ -104,6 +105,14 @@ interface AppContextValue {
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   setActiveNav: (nav: NavSection) => void;
+  subscriptionFocus: string | null;
+  openSubscription: (id: string) => void;
+  clearSubscriptionFocus: () => void;
+  saveSubscription: (item: Subscription) => void;
+  deleteSubscription: (id: string) => void;
+  createSubscriptionTask: (id: string) => void;
+  saveSubscriptionCategory: (item: SubscriptionCategory) => void;
+  deleteSubscriptionCategory: (id: string) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setShowHijri: (show: boolean) => void;
   setCurrentSpecialistId: (id: string) => void;
@@ -222,6 +231,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     updateDb(state);
   };
   const [assistantHandoff, setAssistantHandoff] = useState<AssistantHandoff | null>(null);
+  const [subscriptionFocus, setSubscriptionFocus] = useState<string | null>(()=>new URLSearchParams(window.location.search).get('subscriptionId'));
   const [activeRecord, setActiveRecord] = useState<ActiveRecordTarget | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -487,6 +497,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     patchPrefs({ activeNav });
+  };
+  const openSubscription = (id:string) => {
+    if(!hasPermission(currentUser,'subscriptions:manage')) return;
+    setSubscriptionFocus(id); setActiveNav('subscriptions');
+  };
+  const saveSubscription = (item:Subscription) => {
+    if(!hasPermission(currentUser,'subscriptions:manage') || writeFailed.current || pendingWrites.current) return;
+    setDb(persist('upsertSubscription',item)); showToast('تم حفظ الاشتراك.');
+  };
+  const createSubscriptionTask = (id:string) => {
+    if(!hasPermission(currentUser,'subscriptions:manage') || !hasPermission(currentUser,'records:write') || writeFailed.current || pendingWrites.current) return;
+    setDb(persist('createSubscriptionTask',id)); showToast('تم تجهيز مهمة المتابعة.');
+  };
+  const deleteSubscription = (id:string) => {
+    if(!hasPermission(currentUser,'subscriptions:manage') || writeFailed.current || pendingWrites.current) return;
+    setDb(persist('deleteSubscription',id)); showToast('تم حذف الاشتراك.');
+  };
+  const saveSubscriptionCategory = (item:SubscriptionCategory) => {
+    if(!hasPermission(currentUser,'subscriptions:manage') || writeFailed.current || pendingWrites.current) return;
+    setDb(persist('upsertSubscriptionCategory',item)); showToast('تم حفظ التصنيف.');
+  };
+  const deleteSubscriptionCategory = (id:string) => {
+    if(!hasPermission(currentUser,'subscriptions:manage') || writeFailed.current || pendingWrites.current) return;
+    setDb(persist('deleteSubscriptionCategory',id)); showToast('تم حذف التصنيف.');
   };
   const setSidebarCollapsed = (sidebarCollapsed: boolean) => patchPrefs({ sidebarCollapsed });
   const setShowHijri = (showHijri: boolean) => patchPrefs({ showHijri });
@@ -1415,7 +1449,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         closeShareModal,
         setTheme,
         toggleTheme,
-        setActiveNav,
+        setActiveNav, subscriptionFocus, openSubscription, clearSubscriptionFocus:()=>setSubscriptionFocus(null), saveSubscription, deleteSubscription, createSubscriptionTask, saveSubscriptionCategory, deleteSubscriptionCategory,
         setSidebarCollapsed,
         setShowHijri,
         setCurrentSpecialistId,

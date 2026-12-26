@@ -1,3 +1,4 @@
+import { defaultSubscriptionCategories, subscriptionSchema, subscriptionCategorySchema, taskIdForSubscription, type Subscription, type SubscriptionCategory } from '../domain/subscriptions';
 import { getTodayISO } from '../domain/dateUtils';
 import { normalizeArabicSearchText } from '../domain/searchUtils';
 import {
@@ -299,6 +300,8 @@ export function migrateDatabaseState(
     calendarItems: parsed.calendarItems ?? fallback.calendarItems,
     labels: migratedLabels,
     shareLogs: parsed.shareLogs ?? fallback.shareLogs,
+    subscriptions: parsed.subscriptions ?? [],
+    subscriptionCategories: parsed.subscriptionCategories ?? defaultSubscriptionCategories.map(c=>({...c})),
     vat3aDrafts: migratedVatDrafts,
     preferences: {
       ...defaultPrefs,
@@ -379,6 +382,11 @@ export interface DataRepository {
   upsertSpecialist(spec: Specialist): AppDatabaseState;
   deleteSpecialist(specialistId: string): AppDatabaseState;
   addShareLog(log: Omit<ShareLog, 'id'>): AppDatabaseState;
+  upsertSubscription(item: Subscription): AppDatabaseState;
+  deleteSubscription(id: string): AppDatabaseState;
+  createSubscriptionTask(id: string): AppDatabaseState;
+  upsertSubscriptionCategory(item: SubscriptionCategory): AppDatabaseState;
+  deleteSubscriptionCategory(id: string): AppDatabaseState;
   upsertVat3ADraft(draft: Vat3ADraft): AppDatabaseState;
   deleteVat3ADraft(draftId: string): AppDatabaseState;
   restoreBackupPayload(envelope: BackupEnvelope): DeleteOperationResult;
@@ -559,6 +567,7 @@ export class StateDataRepository implements DataRepository {
   deleteProject(id: string): AppDatabaseState {
     const state = this.readRaw();
     const next = { ...state, projects: state.projects.filter(p => p.id !== id),
+      subscriptions: state.subscriptions.map(s=>s.projectId===id?{...s,projectId:null}:s),
       ideas: state.ideas.map(idea => idea.projectId === id ? { ...idea, projectId: null } : idea) };
     this.save(next);
     return next;
@@ -875,6 +884,7 @@ export class StateDataRepository implements DataRepository {
     const next: AppDatabaseState = {
       ...state,
       specialists: state.specialists.filter((s) => s.id !== specialistId),
+      subscriptions: state.subscriptions.map(s=>s.specialistId===specialistId?{...s,specialistId:null}:s),
       projects: state.projects.map(p => p.specialistId === specialistId ? { ...p, specialistId: null } : p),
       tasks: state.tasks.map((t) =>
         t.specialistId === specialistId ? { ...t, specialistId: null } : t
@@ -911,6 +921,41 @@ export class StateDataRepository implements DataRepository {
     };
     this.save(next);
     return next;
+  }
+
+  upsertSubscription(item: Subscription): AppDatabaseState {
+    item = subscriptionSchema.parse(item);
+    const state = this.load();
+    if (item.categoryId && !state.subscriptionCategories.some(c=>c.id===item.categoryId) ||
+        item.projectId && !state.projects.some(c=>c.id===item.projectId) ||
+        item.specialistId && !state.specialists.some(c=>c.id===item.specialistId)) throw new Error('السجل المرتبط غير متاح.');
+    const next = {...state,subscriptions:[...state.subscriptions.filter(s=>s.id!==item.id),item]};
+    this.save(next); return next;
+  }
+  createSubscriptionTask(id: string): AppDatabaseState {
+    const state=this.load(); const sub=state.subscriptions.find(s=>s.id===id);
+    if(!sub || sub.status!=='active') throw new Error('الاشتراك غير متاح للمتابعة.');
+    const taskId=taskIdForSubscription(sub);
+    if(state.tasks.some(t=>t.id===taskId)) return state;
+    const type=state.taskTypes.find(t=>t.isRenewalKind) ?? state.taskTypes[0];
+    if(!type) throw new Error('لا يوجد نوع مهام صالح.');
+    const now=new Date().toISOString();
+    return this.upsertTask({id:taskId,orgId:type.orgId,typeId:type.id,type:type.name,title:'متابعة استحقاق اشتراك',specialistId:sub.specialistId,departmentName:'',priority:'متوسطة',status:'جديدة',dueDate:sub.nextDate,createdAt:now,updatedAt:now});
+  }
+  deleteSubscription(id: string): AppDatabaseState {
+    const state=this.load(); const next={...state,subscriptions:state.subscriptions.filter(s=>s.id!==id)};
+    this.save(next); return next;
+  }
+  upsertSubscriptionCategory(item: SubscriptionCategory): AppDatabaseState {
+    item=subscriptionCategorySchema.parse(item);
+    const state=this.load();
+    if(state.subscriptionCategories.some(c=>c.id!==item.id && c.name===item.name)) throw new Error('التصنيف موجود بالفعل.');
+    const next={...state,subscriptionCategories:[...state.subscriptionCategories.filter(c=>c.id!==item.id),item]};
+    this.save(next);return next;
+  }
+  deleteSubscriptionCategory(id:string): AppDatabaseState {
+    const state=this.load(); const next={...state,subscriptionCategories:state.subscriptionCategories.filter(c=>c.id!==id),subscriptions:state.subscriptions.map(s=>s.categoryId===id?{...s,categoryId:null}:s)};
+    this.save(next);return next;
   }
 
   upsertVat3ADraft(draft: Vat3ADraft): AppDatabaseState {

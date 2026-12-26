@@ -26,6 +26,7 @@ export const PERMISSION_LABELS: Record<UserPermission, string> = {
   'vat3a:edit': 'تعديل وحفظ مسودات وقواعد 3A',
   'backups:export': 'تنزيل النسخ الاحتياطية',
   'backups:restore': 'استعادة النسخ الاحتياطية',
+  'subscriptions:manage': 'إدارة الاشتراكات والفواتير',
   'settings:manage': 'إدارة الإعدادات والحسابات',
 };
 
@@ -40,6 +41,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, UserPermission[]> = {
     'vat3a:edit',
     'backups:export',
     'backups:restore',
+    'subscriptions:manage',
     'settings:manage',
   ],
   tax_accountant: [
@@ -130,6 +132,7 @@ export function canAccessNav(
   nav: NavSection
 ): boolean {
   if (!user) return false;
+  if (nav === 'subscriptions') return hasPermission(user, 'subscriptions:manage');
   if (nav === 'vat3a') return hasPermission(user, 'vat3a:view');
   if (nav === 'reports') return hasPermission(user, 'reports:view');
   return hasPermission(user, 'records:read');
