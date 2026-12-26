@@ -1,3 +1,4 @@
+import { SubscriptionsView } from './components/SubscriptionsView';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -75,6 +76,7 @@ const MainRouter: React.FC = () => {
             </p>
           </div>
         ))}
+      {activeNav === 'subscriptions' && (hasPerm('subscriptions:manage') ? <SubscriptionsView /> : <p>لا توجد صلاحية لعرض الاشتراكات.</p>)}
       {activeNav === 'settings' && <SettingsView />}
       <RecordDrawer />
       <ShareModal />

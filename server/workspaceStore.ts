@@ -1,4 +1,5 @@
 import { createPool, type PoolConnection, type RowDataPacket } from 'mysql2/promise';
+import { defaultSubscriptionCategories } from '../src/domain/subscriptions';
 import { createEmptyDatabase, createSeedDatabase } from '../src/data/seedData';
 import type { AppDatabaseState, UserRole } from '../src/types/domain';
 
@@ -103,7 +104,7 @@ export async function openMysqlStore(): Promise<WorkspaceStore> {
     const revision = Number(row.revision);
     if (!Number.isSafeInteger(revision)) throw new Error('Invalid workspace revision.');
     const state: AppDatabaseState = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
-    return { revision, state: { ...state, projects: state.projects ?? [], ideas: state.ideas ?? [] } };
+    return { revision, state: { ...state, projects: state.projects ?? [], ideas: state.ideas ?? [], subscriptions: state.subscriptions ?? [], subscriptionCategories: state.subscriptionCategories ?? defaultSubscriptionCategories.map(c=>({...c})) } };
   };
 
   try {

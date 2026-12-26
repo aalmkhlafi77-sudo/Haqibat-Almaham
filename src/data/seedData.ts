@@ -1,3 +1,4 @@
+import { defaultSubscriptionCategories } from '../domain/subscriptions';
 import { addDaysISO, getTodayISO } from '../domain/dateUtils';
 import {
   buildDefaultVat3ARulesConfig,
@@ -94,6 +95,8 @@ export function createEmptyDatabase(): AppDatabaseState {
     calendarItems: [],
     labels: [],
     shareLogs: [],
+    subscriptions: [],
+    subscriptionCategories: defaultSubscriptionCategories.map(c=>({...c})),
     vat3aDrafts: [],
     preferences: { ...buildDefaultPreferences(), currentSpecialistId: '' },
   };
@@ -684,6 +687,8 @@ export function createSeedDatabase(): AppDatabaseState {
         openedAt: `${addDaysISO(today, -1)}T16:15:00`,
       },
     ],
+    subscriptions: [],
+    subscriptionCategories: defaultSubscriptionCategories.map(c=>({...c})),
     vat3aDrafts: [draft1, draft2],
     preferences: buildDefaultPreferences(),
   };

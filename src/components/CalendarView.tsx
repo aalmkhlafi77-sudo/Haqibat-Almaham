@@ -24,14 +24,14 @@ import {
 import { RecordType } from '../types/domain';
 import { StatusBadge } from './StatusBadge';
 
-type HeatmapCategory = 'tasks' | 'sessions_events' | 'documents' | 'cases_poas';
+type HeatmapCategory = 'tasks' | 'sessions_events' | 'documents' | 'cases_poas' | 'subscriptions';
 
 interface CalendarEntry {
   id: string;
   dateISO: string;
   title: string;
   kindLabel: string;
-  recordType: RecordType;
+  recordType: RecordType | 'subscription';
   recordId: string;
   tone: 'info' | 'purple' | 'warning' | 'gold' | 'danger';
   heatCategory: HeatmapCategory;
@@ -44,6 +44,7 @@ const HEATMAP_CATEGORY_META: Record<
   HeatmapCategory,
   { label: string; dotColor: string; glowColor: string; bgTint: string }
 > = {
+  subscriptions: {label:'اشتراكات',dotColor:'#10b981',glowColor:'rgba(16,185,129,.7)',bgTint:'rgba(16,185,129,.08)'},
   tasks: {
     label: 'مهام',
     dotColor: '#3b82f6',
@@ -71,7 +72,7 @@ const HEATMAP_CATEGORY_META: Record<
 };
 
 export const CalendarView: React.FC = () => {
-  const { db, hasPerm, openRecord, openShareModal, setShowHijri, requestDeleteRecord } = useApp();
+  const { db, hasPerm, openRecord, openSubscription, openShareModal, setShowHijri, requestDeleteRecord } = useApp();
   const canWriteRecords = hasPerm('records:write');
   const canDeleteRecords = hasPerm('records:delete');
   const today = getTodayISO();
@@ -166,8 +167,12 @@ export const CalendarView: React.FC = () => {
       });
     }
 
+    if(hasPerm('subscriptions:manage')) for(const sub of db.subscriptions) {
+      if(sub.status!=='active') continue;
+      list.push({id:'sub-'+sub.id,dateISO:sub.nextDate,title:sub.name,kindLabel:'استحقاق اشتراك',recordType:'subscription',recordId:sub.id,tone:'warning',heatCategory:'subscriptions',specialistId:sub.specialistId,isTerminal:false});
+    }
     return list;
-  }, [db.sessions, db.tasks, db.taskTypes, db.documents, db.poas, db.calendarItems, today]);
+  }, [db.subscriptions, hasPerm, db.sessions, db.tasks, db.taskTypes, db.documents, db.poas, db.calendarItems, today]);
 
   const monthLabel = formatGregorianMonthHeader(viewDate.year, viewDate.month);
   const hijriMonthLabel = showHijri
@@ -430,7 +435,7 @@ export const CalendarView: React.FC = () => {
                         <div className="min-w-0">
                           <button
                             type="button"
-                            onClick={() => openRecord(item.recordType, item.recordId)}
+                            onClick={() => item.recordType==='subscription' ? openSubscription(item.recordId) : openRecord(item.recordType, item.recordId)}
                             className="text-right text-sm font-semibold text-slate-900 dark:text-white hover:underline block"
                           >
                             {item.title}
@@ -519,7 +524,7 @@ export const CalendarView: React.FC = () => {
                   <button
                     key={`up-${item.id}`}
                     type="button"
-                    onClick={() => openRecord(item.recordType, item.recordId)}
+                    onClick={() => item.recordType==='subscription' ? openSubscription(item.recordId) : openRecord(item.recordType, item.recordId)}
                     className="w-full text-right px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-white/5"
                   >
                     <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate flex items-center gap-2 min-w-0">

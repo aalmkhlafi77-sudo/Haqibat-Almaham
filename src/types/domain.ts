@@ -1,3 +1,5 @@
+import type { Subscription, SubscriptionCategory } from '../domain/subscriptions';
+
 export type ThemeMode = 'light' | 'dark';
 
 export type NavSection =
@@ -10,6 +12,7 @@ export type NavSection =
   | 'reports'
   | 'specialists'
   | 'vat3a'
+  | 'subscriptions'
   | 'settings';
 
 export type RecordType =
@@ -371,6 +374,8 @@ export interface AppDatabaseState {
   labels: LabelItem[];
   shareLogs: ShareLog[];
   vat3aDrafts: Vat3ADraft[];
+  subscriptions: Subscription[];
+  subscriptionCategories: SubscriptionCategory[];
   preferences: AppPreferences;
 }
 
@@ -386,6 +391,7 @@ export type UserPermission =
   | 'vat3a:edit'
   | 'backups:export'
   | 'backups:restore'
+  | 'subscriptions:manage'
   | 'settings:manage';
 
 export type AuthMode = 'local_demo' | 'server';
@@ -435,6 +441,8 @@ export interface BackupSummaryCounts {
   shareLogs: number;
   vat3aDrafts: number;
   vat3aArchivedDrafts: number;
+  subscriptions?: number;
+  subscriptionCategories?: number;
 }
 
 export interface BackupEnvelope {
