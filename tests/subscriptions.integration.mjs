@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import mysql from 'mysql2/promise';
-import { chromium } from 'playwright';
+import { chromium } from './.qa-tools/node_modules/playwright/index.mjs';
 import { createEmptyDatabase } from '../src/data/seedData.ts';
 
 assert.equal(process.env.DB_NAME, 'haqibat_ci_subscriptions');
@@ -70,7 +70,7 @@ try{
  await page.getByText('لا توجد اشتراكات مطابقة.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'إعادة ضبط',exact:true}).click();
  await page.getByRole('button',{name:'التنبيهات',exact:true}).click();
- await page.getByText(label,{exact:true}).filter({visible:true}).last().click();
+ await page.getByRole('button').filter({hasText:label}).filter({hasText:'استحقاق اشتراك'}).click();
  await dialog.waitFor({state:'visible'});await dialog.getByRole('button',{name:'إغلاق',exact:true}).click();
  console.log('PASS: reload, CSV, filters, notifications and record link');
  await page.getByRole('button',{name:'التقويم والأحداث',exact:true}).click();
